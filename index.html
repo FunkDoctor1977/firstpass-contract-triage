@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FirstPass — Contract Triage Co-pilot</title>
+<style>
+  :root {
+    --ink: #11161f;
+    --slate: #475569;
+    --mute: #8a94a6;
+    --line: #e6e9ef;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --brand: #2f5fef;
+    --green: #16915b;
+    --green-bg: #e7f6ee;
+    --amber: #b97500;
+    --amber-bg: #fdf3e0;
+    --red: #c4322f;
+    --red-bg: #fcebea;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16,22,31,.04), 0 8px 24px rgba(16,22,31,.06);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  a { color: var(--brand); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 22px 64px; }
+
+  /* Top bar */
+  header.top {
+    background: var(--ink);
+    color: #fff;
+    padding: 16px 0;
+    border-bottom: 3px solid var(--brand);
+  }
+  header.top .wrap { padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--brand), #6f8cff);
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 17px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  .brand h1 { font-size: 17px; margin: 0; letter-spacing: -.2px; }
+  .brand p { margin: 0; font-size: 12.5px; color: #aeb6c6; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .pill {
+    font-size: 12px; color: #cdd4e0; background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.14); padding: 5px 11px; border-radius: 999px;
+  }
+  .btn {
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    border-radius: 9px; padding: 8px 14px; border: 1px solid transparent; transition: .15s;
+  }
+  .btn-ghost { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.18); }
+  .btn-ghost:hover { background: rgba(255,255,255,.18); }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: #2750d8; }
+
+  /* KPI strip */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 26px 0 8px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi .n { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .kpi .l { font-size: 12.5px; color: var(--mute); margin-top: 2px; }
+  .kpi .sub { font-size: 11.5px; color: var(--slate); margin-top: 6px; }
+  .kpi.good .n { color: var(--green); }
+
+  .section-label { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--mute); font-weight: 700; margin: 30px 0 12px; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2,1fr); } }
+
+  /* Queue */
+  .queue { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .queue .qhead { padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .qcount { color: var(--mute); font-weight: 600; }
+  .qitem { padding: 14px 16px; border-bottom: 1px solid var(--line); cursor: pointer; transition: .12s; position: relative; }
+  .qitem:last-child { border-bottom: 0; }
+  .qitem:hover { background: #fafbfc; }
+  .qitem.active { background: #f1f5ff; box-shadow: inset 3px 0 0 var(--brand); }
+  .qitem .qtype { font-size: 11.5px; color: var(--mute); font-weight: 600; }
+  .qitem .qname { font-size: 14.5px; font-weight: 700; margin: 2px 0 7px; letter-spacing: -.2px; }
+  .dot { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+  .dot.green { color: var(--green); background: var(--green-bg); } .dot.green::before { background: var(--green); }
+  .dot.amber { color: var(--amber); background: var(--amber-bg); } .dot.amber::before { background: var(--amber); }
+  .dot.red { color: var(--red); background: var(--red-bg); } .dot.red::before { background: var(--red); }
+  .dot.pending { color: var(--slate); background: #eef1f5; } .dot.pending::before { background: var(--mute); }
+  .qmeta { font-size: 11.5px; color: var(--mute); margin-top: 8px; }
+
+  .addrow { padding: 13px 16px; border-top: 1px solid var(--line); background: #fafbfc; }
+  .addrow .btn { width: 100%; }
+
+  /* Detail panel */
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-height: 540px; overflow: hidden; }
+  .phead { padding: 20px 24px; border-bottom: 1px solid var(--line); }
+  .phead .ptype { font-size: 12px; color: var(--mute); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+  .phead h2 { margin: 4px 0 2px; font-size: 21px; letter-spacing: -.4px; }
+  .phead .psum { font-size: 13.5px; color: var(--slate); margin-top: 8px; max-width: 70ch; }
+
+  .verdict { display: flex; gap: 14px; align-items: flex-start; margin-top: 16px; padding: 14px 16px; border-radius: 11px; }
+  .verdict.green { background: var(--green-bg); } .verdict.amber { background: var(--amber-bg); } .verdict.red { background: var(--red-bg); }
+  .verdict .vbadge { font-weight: 800; font-size: 12px; padding: 5px 10px; border-radius: 8px; color: #fff; white-space: nowrap; }
+  .verdict.green .vbadge { background: var(--green); } .verdict.amber .vbadge { background: var(--amber); } .verdict.red .vbadge { background: var(--red); }
+  .verdict .vtext b { font-size: 14.5px; } .verdict .vtext p { margin: 4px 0 0; font-size: 13px; color: var(--slate); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--line); background: #fcfcfd; }
+  .tab { padding: 13px 14px; font-size: 13px; font-weight: 600; color: var(--slate); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+  .tab .badge { display: inline-block; min-width: 18px; text-align: center; font-size: 11px; background: #eef1f5; color: var(--slate); border-radius: 999px; padding: 0 6px; margin-left: 5px; }
+  .tabpane { padding: 22px 24px; display: none; }
+  .tabpane.active { display: block; }
+
+  /* Key terms */
+  .terms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 26px; margin-bottom: 4px; }
+  @media (max-width: 560px){ .terms { grid-template-columns: 1fr; } }
+  .term { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .term .t { color: var(--mute); font-size: 13px; } .term .v { font-weight: 600; font-size: 13.5px; text-align: right; }
+
+  /* Clause analysis */
+  .clause { border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; margin-bottom: 12px; }
+  .clause.deviation { border-left: 4px solid var(--amber); }
+  .clause.aligned { border-left: 4px solid var(--green); }
+  .clause.escalate, .clause.missing { border-left: 4px solid var(--red); }
+  .chead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .chead .cname { font-weight: 700; font-size: 14px; }
+  .ref { font-size: 11px; color: var(--mute); font-weight: 600; background: #f1f3f7; padding: 2px 7px; border-radius: 6px; margin-left: 8px; }
+  .status-tag { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: capitalize; white-space: nowrap; }
+  .status-tag.aligned { color: var(--green); background: var(--green-bg); }
+  .status-tag.deviation { color: var(--amber); background: var(--amber-bg); }
+  .status-tag.escalate, .status-tag.missing { color: var(--red); background: var(--red-bg); }
+  .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; margin: 11px 0 0; }
+  @media (max-width: 560px){ .cgrid { grid-template-columns: 1fr; } }
+  .cgrid .cell .k { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
+  .cgrid .cell .vv { font-size: 13px; margin-top: 2px; }
+  .cnote { font-size: 13px; color: var(--slate); margin-top: 10px; }
+  .redline-box { margin-top: 11px; background: #f8fafc; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; font-size: 13px; }
+  .redline-box .rl-label { font-size: 11px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+
+  /* Redlines tab */
+  .rl { border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; margin-bottom: 12px; }
+  .rl .loc { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+  .diff { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; border-radius: 8px; padding: 7px 11px; margin: 4px 0; line-height: 1.5; }
+  .diff.del { background: var(--red-bg); color: #8f2421; text-decoration: line-through; text-decoration-color: rgba(196,50,47,.5); }
+  .diff.add { background: var(--green-bg); color: #0f6b43; }
+  .rl .why { font-size: 12.5px; color: var(--slate); margin-top: 8px; }
+
+  /* Memo */
+  .memo { background: #fcfcfd; border: 1px solid var(--line); border-radius: 11px; padding: 20px 22px; font-size: 14px; line-height: 1.65; }
+  .memo h3 { margin: 0 0 4px; font-size: 15px; }
+  .memo p { margin: 0 0 12px; }
+  .memo ul { margin: 0 0 12px; padding-left: 20px; } .memo li { margin: 3px 0; }
+  .memo .sig { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--mute); }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .actions .btn-primary, .actions .btn-ok { background: var(--green); color: #fff; }
+  .actions .btn-esc { background: var(--red); color: #fff; }
+  .actions .btn-edit { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 13.5px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: .25s; z-index: 50; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .footnote { font-size: 12px; color: var(--mute); margin-top: 22px; text-align: center; line-height: 1.6; }
+  .hitl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--slate); background: #eef1f5; padding: 4px 10px; border-radius: 999px; }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(16,22,31,.5); display: none; align-items: center; justify-content: center; z-index: 60; padding: 20px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 620px; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
+  .modal .mhead { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .modal .mhead h3 { margin: 0; font-size: 16px; }
+  .modal .mbody { padding: 20px 22px; }
+  .modal label { font-size: 12.5px; font-weight: 600; color: var(--slate); display: block; margin-bottom: 5px; }
+  .modal textarea, .modal input { width: 100%; font-family: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; resize: vertical; }
+  .modal textarea { min-height: 180px; }
+  .modal .mfoot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fafbfc; }
+  .x { cursor: pointer; color: var(--mute); font-size: 20px; line-height: 1; border: 0; background: none; }
+  .hint { font-size: 11.5px; color: var(--mute); margin-top: 6px; }
+  .keyrow { display: flex; gap: 8px; margin-top: 12px; }
+  .keyrow input { flex: 1; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">F</div>
+      <div>
+        <h1>FirstPass</h1>
+        <p>Contract triage co-pilot for in-house legal</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="modePill">Demo mode · offline</span>
+      <button class="btn btn-ghost" onclick="openKeyModal()">Run live ▸</button>
+      <button class="btn btn-primary" onclick="openAddModal()">+ New contract</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="kpis">
+    <div class="kpi good"><div class="n" id="kpiCleared">2 / 3</div><div class="l">Auto-triaged this view</div><div class="sub">Boilerplate cleared without a full read</div></div>
+    <div class="kpi"><div class="n" id="kpiSaved">~55 min</div><div class="l">Reviewer time saved</div><div class="sub">Across the contracts shown</div></div>
+    <div class="kpi"><div class="n">1</div><div class="l">Escalated to counsel</div><div class="sub">With a structured brief, not a blank page</div></div>
+    <div class="kpi"><div class="n">100%</div><div class="l">Human sign-off retained</div><div class="sub">Nothing is approved by the AI</div></div>
+  </div>
+
+  <div class="section-label">Today's queue</div>
+
+  <div class="grid">
+    <!-- Queue -->
+    <aside>
+      <div class="queue">
+        <div class="qhead">Inbound contracts <span class="qcount" id="qcount">3 waiting</span></div>
+        <div id="queueList"></div>
+        <div class="addrow">
+          <button class="btn btn-edit" style="border:1px solid var(--line);background:#fff" onclick="openAddModal()">+ Triage a new contract</button>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--mute);margin-top:14px;line-height:1.6">
+        The queue sorts itself: 🟢 fast-track first, 🔴 escalations flagged.
+        At end-of-quarter, the same triage runs on 200 contracts as on 3.
+      </p>
+    </aside>
+
+    <!-- Detail -->
+    <main>
+      <div class="panel" id="panel"><!-- rendered by JS --></div>
+      <p class="footnote">
+        <span class="hitl">🔒 Human-in-the-loop</span>
+        &nbsp;FirstPass triages and drafts. A named human always reviews and signs. Every flag traces to a playbook rule.<br>
+        Example outputs are baked in so this runs with zero setup. Click <b>Run live ▸</b> to regenerate any of them against Claude with your own API key.
+      </p>
+    </main>
+  </div>
+</div>
+
+<!-- Add / live modal -->
+<div class="modal-bg" id="addModal">
+  <div class="modal">
+    <div class="mhead"><h3 id="addTitle">Triage a new contract</h3><button class="x" onclick="closeModal('addModal')">×</button></div>
+    <div class="mbody">
+      <label>Paste contract text</label>
+      <textarea id="contractInput" placeholder="Paste an NDA or order form here…"></textarea>
+      <div id="liveKeyBlock" style="display:none">
+        <label style="margin-top:14px">Anthropic API key (used only in your browser, never stored or sent anywhere but Anthropic)</label>
+        <input id="apiKeyInput" type="password" placeholder="sk-ant-…" />
+        <div class="hint">Get a key at console.anthropic.com. The call sends your text plus a compact version of the playbook to Claude.</div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <span class="hint" id="modalHint">Demo mode will match your text to the closest example.</span>
+      <button class="btn btn-primary" id="runBtn" onclick="runTriage()">Triage it</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ----------------------------------------------------------------------------
+   FirstPass — embedded triage outputs.
+   Each object is exactly what the engine (engine/system-prompt.md) returns as JSON.
+   The UI renders this schema and nothing else — so the offline demo and the live
+   API path produce identical-looking results. Nothing here is hand-painted in HTML.
+---------------------------------------------------------------------------- */
+const REVIEWS = [
+  {
+    id: "nda-northwind",
+    contractType: "Mutual NDA",
+    counterparty: "Northwind Analytics Ltd",
+    received: "08:12",
+    summary: "Standard mutual NDA on our own paper. Three-year term, England & Wales governing law, balanced definition, no indemnities. Aligns with the playbook on every position.",
+    triage: { rating: "green", headline: "Clean — fast-track for signature", rationale: "Every checked position is aligned with the playbook. No deviations, no missing clauses, high confidence." },
+    keyTerms: [
+      { term: "Type", value: "Mutual NDA" },
+      { term: "Confidentiality term", value: "3 years" },
+      { term: "Governing law", value: "England & Wales" },
+      { term: "Indemnities", value: "None" },
+      { term: "Mutuality", value: "Mutual (both ways)" },
+      { term: "Injunctive relief", value: "Standard" }
+    ],
+    clauseAnalysis: [
+      { clause: "Mutuality", playbookRef: "A1", contractPosition: "Mutual obligations on both parties", playbookPosition: "Mutual preferred", status: "aligned", severity: "none", note: "Symmetric obligations — exactly as we want.", suggestedRedline: "" },
+      { clause: "Confidentiality term", playbookRef: "A2", contractPosition: "3 years from disclosure", playbookPosition: "2–3 years post-termination", status: "aligned", severity: "none", note: "At the top of the standard band but within policy.", suggestedRedline: "" },
+      { clause: "Definition of Confidential Information", playbookRef: "A3", contractPosition: "Marked, or reasonably understood to be, confidential", playbookPosition: "Marked or reasonably understood", status: "aligned", severity: "none", note: "Balanced definition — not over-broad.", suggestedRedline: "" },
+      { clause: "Governing law", playbookRef: "A4", contractPosition: "England & Wales", playbookPosition: "England & Wales", status: "aligned", severity: "none", note: "Home jurisdiction.", suggestedRedline: "" },
+      { clause: "Indemnities", playbookRef: "A6", contractPosition: "None present", playbookPosition: "None in an NDA", status: "aligned", severity: "none", note: "No indemnity obligations — correct for an NDA.", suggestedRedline: "" }
+    ],
+    reviewerMemo: "**What it is:** Mutual NDA with Northwind Analytics Ltd, on our standard paper, for evaluating a potential commercial relationship.\n\n**Bottom line:** Clean. All six checked positions align with the playbook; no redlines required.\n\n**Recommended action:** Fast-track for signature. A reviewer needs only to confirm the counterparty name and effective date.\n\n**Notable:** Confidentiality term is 3 years (top of our standard band) — within policy, no action needed.",
+    recommendedAction: "Fast-track for sign-off",
+    estimatedMinutesSaved: 14,
+    confidence: "high"
+  },
+  {
+    id: "order-brightwave",
+    contractType: "Customer Order Form",
+    counterparty: "Brightwave Retail Group plc",
+    received: "08:47",
+    summary: "£84k/yr Growth subscription. Mostly standard, with two routine deviations: payment at Net 45 and a 24-month auto-renewal. Both have standard fallback redlines — approve once amended.",
+    triage: { rating: "amber", headline: "Minor deviations — approve with 2 standard redlines", rationale: "No reject-level terms. Two 🟡 deviations, each with a known fallback. Once redlined this is a routine sign-off." },
+    keyTerms: [
+      { term: "Type", value: "Order Form (under MSA)" },
+      { term: "Annual fee", value: "£84,000" },
+      { term: "Payment terms", value: "Net 45 days" },
+      { term: "Renewal", value: "24-month auto-renew" },
+      { term: "Liability cap", value: "12 months' fees (2× carve-out)" },
+      { term: "Data protection", value: "UK GDPR referenced" }
+    ],
+    clauseAnalysis: [
+      { clause: "Payment terms", playbookRef: "B1", contractPosition: "Net 45 days", playbookPosition: "Net 30 standard; Net 45 on approval", status: "deviation", severity: "low", note: "Within the acceptable-on-review band, but needs a sign-off or a push back to Net 30.", suggestedRedline: "Customer shall pay all undisputed invoices within thirty (30) days of the invoice date." },
+      { clause: "Auto-renewal term", playbookRef: "B3", contractPosition: "Auto-renews for successive 24-month periods, 60 days' notice", playbookPosition: "≤ 12-month renewal, ≥ 30 days' notice", status: "deviation", severity: "medium", note: "Renewal period is 24 months — beyond our standard 12-month ceiling. A valid opt-out exists (60 days' notice), so this is a deviation to confirm, not a blocker.", suggestedRedline: "…shall automatically renew for successive twelve (12) month periods unless either party gives written notice of non-renewal at least thirty (30) days before the end of the then-current term." },
+      { clause: "Limitation of liability", playbookRef: "B2", contractPosition: "12 months' fees; 2× carve-out for confidentiality/IP", playbookPosition: "12 months' fees; carve-outs ≤ 2× fees", status: "aligned", severity: "none", note: "Cap and carve-out both within policy.", suggestedRedline: "" },
+      { clause: "Indemnity scope", playbookRef: "B6", contractPosition: "Mutual, subject to the liability cap", playbookPosition: "Mutual and capped", status: "aligned", severity: "none", note: "Mutual and capped — acceptable.", suggestedRedline: "" },
+      { clause: "Data protection", playbookRef: "B5", contractPosition: "UK GDPR & DPA 2018 referenced", playbookPosition: "Required where personal data is processed", status: "aligned", severity: "none", note: "Present and adequate.", suggestedRedline: "" },
+      { clause: "Assignment", playbookRef: "B4", contractPosition: "Consent required; affiliate/successor carve-out", playbookPosition: "Affiliates/successors permitted", status: "aligned", severity: "none", note: "Standard.", suggestedRedline: "" }
+    ],
+    reviewerMemo: "**What it is:** Order Form from Brightwave Retail Group plc — £84k/yr Growth subscription under the existing MSA.\n\n**Bottom line:** Routine. No reject-level terms. Two deviations, both with standard fallbacks:\n\n- **Payment (Net 45):** acceptable on approval, or send the Net 30 redline.\n- **Renewal (24-month auto-renew):** above our 12-month cap — send the standard 12-month / 30-day redline.\n\n**Aligned:** liability cap, indemnity, data protection, assignment.\n\n**Recommended action:** Apply the two redlines and return for counter-signature. ~15 minutes, not a full read.",
+    recommendedAction: "Approve with 2 standard redlines",
+    estimatedMinutesSaved: 19,
+    confidence: "high"
+  },
+  {
+    id: "nda-apex",
+    contractType: "Mutual NDA (counterparty paper)",
+    counterparty: "Apex Global Holdings Inc.",
+    received: "09:05",
+    summary: "Counterparty-paper 'mutual' NDA that is actually one-way against us, plus five more reject-level terms: perpetual confidentiality, an over-broad definition, an indemnity on us, US$250k liquidated damages, and New York law with no nexus. Six issues in all — escalate.",
+    triage: { rating: "red", headline: "Multiple reject-level terms — escalate to senior counsel", rationale: "Six 🔴 positions hit at once. This is not a redline-and-return; it needs a human negotiation strategy. Routed up with a structured brief." },
+    keyTerms: [
+      { term: "Type", value: "NDA (their paper)" },
+      { term: "Term", value: "Perpetual ⚠" },
+      { term: "Definition", value: "All info, marked or not ⚠" },
+      { term: "Indemnity", value: "On us ⚠" },
+      { term: "Liquidated damages", value: "US$250k / incident ⚠" },
+      { term: "Governing law", value: "New York (no nexus) ⚠" }
+    ],
+    clauseAnalysis: [
+      { clause: "Mutuality", playbookRef: "A1", contractPosition: "Drafted one-way in Apex's favour", playbookPosition: "Mutual", status: "escalate", severity: "high", note: "Labelled 'mutual' but only imposes obligations on us. Reject.", suggestedRedline: "Recast all obligations as reciprocal so both parties are bound equally as discloser and recipient." },
+      { clause: "Confidentiality term", playbookRef: "A2", contractPosition: "In perpetuity", playbookPosition: "2–3 years (trade secrets aside)", status: "escalate", severity: "high", note: "Perpetual obligation is outside policy and impractical to administer.", suggestedRedline: "…shall survive for a period of three (3) years from the date of disclosure." },
+      { clause: "Definition of Confidential Information", playbookRef: "A3", contractPosition: "All information, whether or not marked, incl. observed", playbookPosition: "Marked or reasonably understood", status: "escalate", severity: "high", note: "Over-broad — would sweep in publicly known and incidentally observed information.", suggestedRedline: "…information disclosed that is marked as confidential or would reasonably be understood to be confidential, excluding information that is public, independently developed, or already known." },
+      { clause: "Indemnification", playbookRef: "A6", contractPosition: "We indemnify, defend and hold harmless Apex incl. legal fees", playbookPosition: "No indemnities in an NDA", status: "escalate", severity: "high", note: "Indemnity has no place in a mutual NDA. Reject in full.", suggestedRedline: "Delete Section 4 (Indemnification) in its entirety." },
+      { clause: "Liquidated damages", playbookRef: "A7", contractPosition: "US$250,000 per incident", playbookPosition: "None", status: "escalate", severity: "high", note: "Fixed-sum damages are uncapped exposure and may be an unenforceable penalty.", suggestedRedline: "Delete Section 5 (Liquidated Damages). Remedies limited to actual proven loss plus injunctive relief." },
+      { clause: "Governing law", playbookRef: "A4", contractPosition: "State of New York, exclusive NY jurisdiction", playbookPosition: "England & Wales; foreign jurisdiction needs a nexus", status: "escalate", severity: "high", note: "No commercial nexus to New York for a UK-UK exchange.", suggestedRedline: "This Agreement shall be governed by the laws of England and Wales, with the exclusive jurisdiction of the English courts." }
+    ],
+    reviewerMemo: "**What it is:** NDA on Apex Global Holdings' own paper, presented as mutual.\n\n**Bottom line — do NOT sign as drafted.** Five reject-level terms stack together:\n\n1. **One-way** despite the 'mutual' label (A1)\n2. **Perpetual** confidentiality (A2)\n3. **Over-broad** definition — all info, marked or not (A3)\n4. **Indemnity on us**, incl. legal fees (A6)\n5. **US$250k liquidated damages** per incident (A7)\n6. Plus **New York law** with no nexus (A4)\n\n**Recommended action:** Escalate to senior counsel. Suggested redlines for all six are attached — but the shape (one-way, perpetual, penalty + indemnity) signals this needs a negotiation stance, not a quick turn. **FirstPass deliberately did not attempt to clear this.**",
+    recommendedAction: "Escalate to senior counsel — do not sign as drafted",
+    estimatedMinutesSaved: 22,
+    confidence: "high"
+  }
+];
+
+/* ---- state ---- */
+let activeId = REVIEWS[0].id;
+let activeTab = "triage";
+const queueState = {}; // id -> 'open' | 'signed' | 'escalated'
+REVIEWS.forEach(r => queueState[r.id] = "open");
+
+/* ---- helpers ---- */
+const $ = sel => document.querySelector(sel);
+function ratingLabel(r){ return r==="green"?"Fast-track":r==="amber"?"Review":"Escalate"; }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+function mdToHtml(md){
+  // tiny markdown: **bold**, lists, paragraphs
+  const lines = md.split("\n"); let html=""; let inList=false;
+  for(let raw of lines){
+    let line = raw.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+    if(/^\s*[-\d]+[.)]?\s+/.test(line) || /^\s*-\s+/.test(line)){
+      if(!inList){ html+="<ul>"; inList=true; }
+      html += "<li>"+line.replace(/^\s*([-]|\d+[.)])\s+/,"")+"</li>";
+    } else {
+      if(inList){ html+="</ul>"; inList=false; }
+      if(line.trim()==="") continue;
+      html += "<p>"+line+"</p>";
+    }
+  }
+  if(inList) html+="</ul>";
+  return html;
+}
+
+/* ---- render queue ---- */
+function renderQueue(){
+  const list = $("#queueList");
+  list.innerHTML = REVIEWS.map(r=>{
+    const st = queueState[r.id];
+    const ratingDot = `<span class="dot ${r.triage.rating}">${ratingLabel(r.triage.rating)}</span>`;
+    const stateLabel = st==="signed" ? `<span class="dot green">✓ Signed</span>`
+      : st==="escalated" ? `<span class="dot red">↑ Escalated</span>` : ratingDot;
+    return `<div class="qitem ${r.id===activeId?'active':''}" onclick="selectContract('${r.id}')">
+      <div class="qtype">${r.contractType}</div>
+      <div class="qname">${r.counterparty}</div>
+      ${stateLabel}
+      <div class="qmeta">Received ${r.received} · ${r.estimatedMinutesSaved} min saved · ${r.confidence} confidence</div>
+    </div>`;
+  }).join("");
+  $("#qcount").textContent = REVIEWS.filter(r=>queueState[r.id]==="open").length + " waiting";
+}
+
+/* ---- render detail ---- */
+function renderDetail(){
+  const r = REVIEWS.find(x=>x.id===activeId);
+  const devCount = r.clauseAnalysis.filter(c=>c.status!=="aligned").length;
+  const rlCount = r.clauseAnalysis.filter(c=>c.suggestedRedline).length;
+
+  const termsHtml = r.keyTerms.map(t=>`<div class="term"><span class="t">${t.term}</span><span class="v">${t.value}</span></div>`).join("");
+
+  const clauseHtml = r.clauseAnalysis.map(c=>`
+    <div class="clause ${c.status}">
+      <div class="chead">
+        <div class="cname">${c.clause}<span class="ref">${c.playbookRef}</span></div>
+        <span class="status-tag ${c.status}">${c.status}</span>
+      </div>
+      <div class="cgrid">
+        <div class="cell"><div class="k">In this contract</div><div class="vv">${c.contractPosition}</div></div>
+        <div class="cell"><div class="k">Our playbook</div><div class="vv">${c.playbookPosition}</div></div>
+      </div>
+      <div class="cnote">${c.note}</div>
+      ${c.suggestedRedline?`<div class="redline-box"><div class="rl-label">Suggested redline</div>${c.suggestedRedline}</div>`:""}
+    </div>`).join("");
+
+  const redlines = r.clauseAnalysis.filter(c=>c.suggestedRedline);
+  const redlineHtml = redlines.length ? redlines.map(c=>`
+    <div class="rl">
+      <div class="loc">${c.clause} <span class="ref">${c.playbookRef}</span></div>
+      <div class="diff del">${c.contractPosition}</div>
+      <div class="diff add">${c.suggestedRedline}</div>
+      <div class="why"><b>Why:</b> ${c.note}</div>
+    </div>`).join("") : `<p style="color:var(--slate);font-size:14px">No redlines needed — this contract aligns with the playbook as drafted.</p>`;
+
+  const st = queueState[r.id];
+  const actionBtns = st==="signed"
+    ? `<span class="dot green">✓ Marked signed</span>`
+    : st==="escalated"
+    ? `<span class="dot red">↑ Escalated to counsel</span>`
+    : r.triage.rating==="red"
+      ? `<button class="btn btn-esc" onclick="setState('${r.id}','escalated')">↑ Escalate to counsel</button>
+         <button class="btn btn-edit" onclick="toast('Opening redline pack…')">Open redline pack</button>`
+      : `<button class="btn btn-ok" onclick="setState('${r.id}','signed')">✓ Approve &amp; mark for signature</button>
+         <button class="btn btn-edit" onclick="switchTab('redlines')">Review ${rlCount} redline${rlCount===1?'':'s'}</button>`;
+
+  $("#panel").innerHTML = `
+    <div class="phead">
+      <div class="ptype">${r.contractType} · received ${r.received}</div>
+      <h2>${r.counterparty}</h2>
+      <div class="psum">${r.summary}</div>
+      <div class="verdict ${r.triage.rating}">
+        <span class="vbadge">${r.triage.rating.toUpperCase()} · ${ratingLabel(r.triage.rating).toUpperCase()}</span>
+        <div class="vtext"><b>${r.triage.headline}</b><p>${r.triage.rationale}</p></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab ${activeTab==='triage'?'active':''}" onclick="switchTab('triage')">Overview</div>
+      <div class="tab ${activeTab==='clauses'?'active':''}" onclick="switchTab('clauses')">Clause analysis<span class="badge">${r.clauseAnalysis.length}</span></div>
+      <div class="tab ${activeTab==='redlines'?'active':''}" onclick="switchTab('redlines')">Redlines<span class="badge">${redlines.length}</span></div>
+      <div class="tab ${activeTab==='memo'?'active':''}" onclick="switchTab('memo')">Reviewer memo</div>
+    </div>
+
+    <div class="tabpane ${activeTab==='triage'?'active':''}">
+      <div class="terms">${termsHtml}</div>
+      <div class="actions">${actionBtns}</div>
+    </div>
+    <div class="tabpane ${activeTab==='clauses'?'active':''}">${clauseHtml}</div>
+    <div class="tabpane ${activeTab==='redlines'?'active':''}">${redlineHtml}</div>
+    <div class="tabpane ${activeTab==='memo'?'active':''}">
+      <div class="memo">${mdToHtml(r.reviewerMemo)}<div class="sig">Drafted by FirstPass · ${r.confidence} confidence · est. ${r.estimatedMinutesSaved} min of reading saved · awaiting human review</div></div>
+      <div class="actions">${actionBtns}</div>
+    </div>`;
+}
+
+function render(){ renderQueue(); renderDetail(); }
+function selectContract(id){ activeId=id; activeTab="triage"; render(); }
+function switchTab(t){ activeTab=t; renderDetail(); }
+function setState(id,s){
+  queueState[id]=s; render();
+  toast(s==="signed"?"Sent to signature queue — playbook reinforced ✓":"Escalated to senior counsel with the structured brief ↑");
+}
+
+/* ---- add / live ---- */
+let liveMode = false;
+function openAddModal(){ liveMode=false; $("#addTitle").textContent="Triage a new contract"; $("#liveKeyBlock").style.display="none"; $("#modalHint").textContent="Demo mode matches your text to the closest example."; $("#runBtn").textContent="Triage it"; $("#addModal").classList.add("show"); }
+function openKeyModal(){ liveMode=true; $("#addTitle").textContent="Run live against Claude"; $("#liveKeyBlock").style.display="block"; $("#modalHint").textContent="Live mode sends your text + the playbook to Claude.";  $("#runBtn").textContent="Run live triage"; $("#addModal").classList.add("show"); }
+function closeModal(id){ $("#"+id).classList.remove("show"); }
+
+function runTriage(){
+  const text = $("#contractInput").value.trim();
+  if(!text){ toast("Paste a contract first."); return; }
+  if(liveMode){ runLive(text); return; }
+  // Offline demo: keyword-match to closest baked review so the flow is fully clickable.
+  const t = text.toLowerCase();
+  let pick = REVIEWS[0];
+  if(/perpetu|indemnif|liquidated|new york|hold harmless/.test(t)) pick = REVIEWS[2];
+  else if(/order form|subscription|invoice|renew|fees|per annum/.test(t)) pick = REVIEWS[1];
+  else pick = REVIEWS[0];
+  activeId = pick.id; activeTab="triage"; closeModal("addModal"); render();
+  toast("Triaged in demo mode — matched to "+pick.counterparty);
+}
+
+const PLAYBOOK_TEXT = `Mutual NDAs: mutual preferred; confidentiality term 2-3 yrs (reject perpetual); definition must be 'marked or reasonably understood' (reject 'all info whether or not marked'); governing law England & Wales (foreign needs nexus); no indemnities in an NDA; no liquidated damages. Order Forms: Net 30 standard / Net 45 on approval / reject 60+; liability capped at 12 months fees (reject uncapped), carve-outs <= 2x; auto-renewal <=12 months & >=30 days notice; UK GDPR required where personal data; mutual capped indemnities only. Universal: never 'approve'; strongest outcome is fast-track for sign-off; anything reject-level or low-confidence escalates to a named human.`;
+const SYSTEM_PROMPT = `You are FirstPass, a first-pass contract triage assistant for a small in-house legal team. You are NOT a lawyer and do NOT approve anything. Compare the CONTRACT against the PLAYBOOK and return ONLY valid JSON matching the schema. Overall rating: green = all aligned (fast-track); amber = only low/medium deviations with a standard fallback redline; red = any high-severity deviation, any reject-position hit, a missing required clause, or confidence below high. Never output "approve". When unsure, escalate. Draft concrete redlines in the team's fallback language.`;
+const SCHEMA_HINT = `Schema: {"contractType":string,"counterparty":string,"summary":string,"triage":{"rating":"green|amber|red","headline":string,"rationale":string},"keyTerms":[{"term":string,"value":string}],"clauseAnalysis":[{"clause":string,"playbookRef":string,"contractPosition":string,"playbookPosition":string,"status":"aligned|deviation|missing|escalate","severity":"none|low|medium|high","note":string,"suggestedRedline":string}],"reviewerMemo":string,"recommendedAction":string,"estimatedMinutesSaved":number,"confidence":"high|medium|low"}`;
+
+async function runLive(text){
+  const key = $("#apiKeyInput").value.trim();
+  if(!key){ toast("Add your Anthropic API key, or use Demo mode."); return; }
+  const btn = $("#runBtn"); btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Calling Claude…';
+  try{
+    const res = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{
+        "content-type":"application/json",
+        "x-api-key":key,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-direct-browser-access":"true"
+      },
+      body: JSON.stringify({
+        model:"claude-sonnet-4-6",
+        max_tokens:4096,
+        system: SYSTEM_PROMPT,
+        messages:[{role:"user",content:`${SCHEMA_HINT}\n\n=== PLAYBOOK ===\n${PLAYBOOK_TEXT}\n\n=== CONTRACT ===\n${text}\n\nReturn only the JSON triage object.`}]
+      })
+    });
+    if(!res.ok){ throw new Error("API "+res.status+": "+(await res.text())); }
+    const data = await res.json();
+    const raw = (data.content||[]).map(b=>b.text||"").join("");
+    const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}")+1);
+    const review = JSON.parse(json);
+    review.id = "live-"+Date.now();
+    review.received = "live";
+    REVIEWS.unshift(review); queueState[review.id]="open";
+    activeId=review.id; activeTab="triage"; closeModal("addModal"); render();
+    toast("Live triage complete — generated by Claude ✓");
+  }catch(e){
+    toast("Live call failed: "+e.message.slice(0,80));
+    console.error(e);
+  }finally{
+    btn.disabled=false; btn.textContent="Run live triage";
+  }
+}
+
+/* ---- boot ---- */
+render();
+</script>
+</body>
+</html>

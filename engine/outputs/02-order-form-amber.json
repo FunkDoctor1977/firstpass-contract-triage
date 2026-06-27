@@ -1,0 +1,84 @@
+{
+  "contractType": "Customer Order Form",
+  "counterparty": "Brightwave Retail Group plc",
+  "summary": "£84k/yr Growth subscription under the existing MSA. Mostly standard, with two routine deviations (Net 45 payment, 24-month auto-renewal), each with a standard fallback redline.",
+  "triage": {
+    "rating": "amber",
+    "headline": "Minor deviations — approve with 2 standard redlines",
+    "rationale": "No reject-level terms. Two acceptable-band deviations, each with a known fallback. Once redlined this is a routine sign-off."
+  },
+  "keyTerms": [
+    { "term": "Type", "value": "Order Form (under MSA)" },
+    { "term": "Annual fee", "value": "£84,000" },
+    { "term": "Payment terms", "value": "Net 45 days" },
+    { "term": "Renewal", "value": "24-month auto-renew" },
+    { "term": "Liability cap", "value": "12 months' fees (2x carve-out)" },
+    { "term": "Data protection", "value": "UK GDPR referenced" }
+  ],
+  "clauseAnalysis": [
+    {
+      "clause": "Payment terms",
+      "playbookRef": "B1",
+      "contractPosition": "Net 45 days",
+      "playbookPosition": "Net 30 standard; Net 45 on approval",
+      "status": "deviation",
+      "severity": "low",
+      "note": "Within the acceptable-on-review band, but needs a sign-off or a push back to Net 30.",
+      "suggestedRedline": "Customer shall pay all undisputed invoices within thirty (30) days of the invoice date."
+    },
+    {
+      "clause": "Auto-renewal term",
+      "playbookRef": "B3",
+      "contractPosition": "Auto-renews for successive 24-month periods, 60 days' notice",
+      "playbookPosition": "<= 12-month renewal, >= 30 days' notice",
+      "status": "deviation",
+      "severity": "medium",
+      "note": "Renewal period is 24 months — beyond our standard 12-month ceiling. A valid opt-out exists (60 days' notice), so this is a deviation to confirm, not a blocker.",
+      "suggestedRedline": "...shall automatically renew for successive twelve (12) month periods unless either party gives written notice of non-renewal at least thirty (30) days before the end of the then-current term."
+    },
+    {
+      "clause": "Limitation of liability",
+      "playbookRef": "B2",
+      "contractPosition": "12 months' fees; 2x carve-out for confidentiality/IP",
+      "playbookPosition": "12 months' fees; carve-outs <= 2x fees",
+      "status": "aligned",
+      "severity": "none",
+      "note": "Cap and carve-out both within policy.",
+      "suggestedRedline": ""
+    },
+    {
+      "clause": "Indemnity scope",
+      "playbookRef": "B6",
+      "contractPosition": "Mutual, subject to the liability cap",
+      "playbookPosition": "Mutual and capped",
+      "status": "aligned",
+      "severity": "none",
+      "note": "Mutual and capped — acceptable.",
+      "suggestedRedline": ""
+    },
+    {
+      "clause": "Data protection",
+      "playbookRef": "B5",
+      "contractPosition": "UK GDPR & DPA 2018 referenced",
+      "playbookPosition": "Required where personal data is processed",
+      "status": "aligned",
+      "severity": "none",
+      "note": "Present and adequate.",
+      "suggestedRedline": ""
+    },
+    {
+      "clause": "Assignment",
+      "playbookRef": "B4",
+      "contractPosition": "Consent required; affiliate/successor carve-out",
+      "playbookPosition": "Affiliates/successors permitted",
+      "status": "aligned",
+      "severity": "none",
+      "note": "Standard.",
+      "suggestedRedline": ""
+    }
+  ],
+  "reviewerMemo": "**What it is:** Order Form from Brightwave Retail Group plc — £84k/yr Growth subscription under the existing MSA.\n\n**Bottom line:** Routine. No reject-level terms. Two deviations, both with standard fallbacks: payment (Net 45) and a 24-month auto-renewal above our 12-month ceiling.\n\n**Recommended action:** Apply the two redlines and return for counter-signature. ~15 minutes, not a full read.",
+  "recommendedAction": "Approve with 2 standard redlines",
+  "estimatedMinutesSaved": 19,
+  "confidence": "high"
+}
