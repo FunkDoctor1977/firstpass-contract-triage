@@ -4,7 +4,11 @@ A first-pass triage system for a small in-house legal team. It compares inbound 
 against the team's **playbook** and routes them: 🟢 fast-track · 🟡 redline · 🔴 escalate —
 so lawyers spend their time on the 20% that needs judgement, not the 80% that's boilerplate.
 
-> New here? Open **[`START-HERE.md`](START-HERE.md)** first, then double-click **`index.html`**.
+### ▶︎ **[Open the live demo →](https://funkdoctor1977.github.io/firstpass-contract-triage/)**
+No install, nothing to download — the working app opens in your browser. Click through the three
+sample contracts in the queue (a clean NDA 🟢, an order form 🟡, an aggressive NDA 🔴).
+
+> New here? Open **[`START-HERE.md`](START-HERE.md)** first, or just hit the live demo above.
 
 ## Contents
 
